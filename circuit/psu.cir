@@ -1,0 +1,53 @@
+* Yggdrasil+ analog supply, as far as Schiit's text and photograph go
+* Documented: separate transformer, input choke, shunt-regulated +/-24 V per
+* channel. Read from the board: 35 V raw rails, four 2200 uF / 50 V reservoirs.
+* Inferred: choke inductance and resistance, winding voltage, load currents,
+* regulator figures. One channel's regulators are drawn; the other channel's
+* load is on the raw rails as a current.
+
+.model DR D(IS=2n N=1.8 RS=0.04 CJO=60p TT=2u)
+VMP ac1 ct SIN(0 60 60)
+VMN ct ac2 SIN(0 60 60)
+RWP ac1 w1 0.8
+RWN ac2 w2 0.8
+RCT ct 0 1m
+D1 w1 rp DR
+D2 w2 rp DR
+D3 rn w1 DR
+D4 rn w2 DR
+* two windings on one core
+LP rp lp 100m
+LN ln rn 100m
+KL LP LN 0.98
+RLP lp vp 1.0
+RLN ln vn 1.0
+C27 vp 0 4400u IC=35
+C28 0 vn 4400u IC=35
+IL vp vn 180m
+
+* Shunt regulator: current source feed (finite output resistance) and a shunt
+* element of 50 milliohm behind it
+GP vp p24 VALUE = {0.18 + (V(vp)-V(p24)-11)/20k}
+VSP rsp 0 24
+RSP p24 rsp 0.05
+CP p24 0 220u
+GN n24 vn VALUE = {0.18 + (V(n24)-V(vn)-11)/20k}
+VSN 0 rsn 24
+RSN rsn n24 0.05
+CN 0 n24 220u
+
+.control
+set wr_singlescale
+set wr_vecnames
+tran 50u 1.2 1.0 50u uic
+let raw = v(vp)
+let reg = v(p24)
+meas tran vraw avg raw
+meas tran rawpp pp raw
+meas tran vreg avg reg
+meas tran regpp pp reg
+linearize raw
+fourier 60 raw
+quit
+.endc
+.end

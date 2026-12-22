@@ -1,0 +1,179 @@
+name: Build plugin
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PRODUCT: wavRely Yggdrasil Plus
+  VERSION: 1.2.0
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macOS-universal
+            cmake_extra: -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          - os: windows-latest
+            name: Windows-x64
+            cmake_extra: -A x64
+          - os: ubuntu-24.04
+            name: Linux-x64
+            cmake_extra: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libfreetype-dev libfontconfig1-dev libx11-dev \
+            libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxext-dev libgl1-mesa-dev
+
+      - name: Configure
+        run: cmake -S . -B build -DYGGDRASIL_BUILD_PLUGIN=ON -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake_extra }}
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: DSP smoke test
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then build/Release/smoke_test.exe; else build/smoke_test; fi
+
+      - name: Files keep their sample rate and bit depth
+        run: |
+          python3 -m pip install --quiet numpy || python3 -m pip install --quiet --break-system-packages numpy
+          if [ "$RUNNER_OS" = Windows ]; then python3 tools/format_test.py build/Release/yggdrasil_render.exe; else python3 tools/format_test.py build/yggdrasil_render; fi
+
+      - name: Collect
+        run: |
+          out="dist/YggdrasilPlus-${{ matrix.name }}"
+          mkdir -p "$out"
+          for format in VST3 AU LV2 Standalone; do
+            src="build/YggdrasilPlus_artefacts/Release/$format"
+            if [ -d "$src" ]; then cp -R "$src" "$out/"; fi
+          done
+          # MSVC leaves import libraries next to the plugin; they are not for users.
+          rm -f "$out"/*/*.lib "$out"/*/*.exp "$out"/*/*.pdb
+          cp README.md docs/DESIGN.md docs/COMPONENTS.md docs/BOARD.md docs/SOURCES.md "$out/"
+          find dist -maxdepth 4
+
+      - name: Sign ad hoc and check architectures (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          out="dist/YggdrasilPlus-${{ matrix.name }}"
+          for bundle in "$out/VST3/$PRODUCT.vst3" "$out/AU/$PRODUCT.component" "$out/Standalone/$PRODUCT.app"; do
+            codesign --force --deep --sign - "$bundle"
+            codesign --verify --deep --strict "$bundle"
+            lipo "$bundle/Contents/MacOS/$PRODUCT" -verify_arch arm64 x86_64
+            lipo -info "$bundle/Contents/MacOS/$PRODUCT"
+          done
+
+      - name: Validate AU (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          cp -R "dist/YggdrasilPlus-${{ matrix.name }}/AU/$PRODUCT.component" "$HOME/Library/Audio/Plug-Ins/Components/"
+          killall -9 AudioComponentRegistrar || true
+          auval -v aufx Ygg1 Wvry
+
+      - name: Validate VST3 (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          curl -fsSL -o pluginval.zip https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_macOS.zip
+          unzip -q pluginval.zip -d pluginval
+          pluginval/pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process \
+            --validate "$PWD/dist/YggdrasilPlus-${{ matrix.name }}/VST3/$PRODUCT.vst3"
+
+      - name: Build installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:VERSION" `
+            "/DSourceDir=$PWD\dist\YggdrasilPlus-${{ matrix.name }}" "/DOutputDir=$PWD\dist" installer\windows.iss
+          exit $LASTEXITCODE
+
+      - name: Install, validate the installed VST3, uninstall (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $quiet = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          $plugin = "$env:CommonProgramFiles\VST3\$env:PRODUCT.vst3"
+          $app = "$env:ProgramFiles\wavRely\Yggdrasil Plus"
+
+          $setup = (Get-ChildItem dist\*-Setup.exe).FullName
+          $run = Start-Process $setup -Wait -PassThru -ArgumentList $quiet
+          if ($run.ExitCode -ne 0) { throw "installer exited with $($run.ExitCode)" }
+          foreach ($path in "$plugin\Contents\x86_64-win\$env:PRODUCT.vst3", "$app\$env:PRODUCT.exe") {
+            if (-not (Test-Path $path)) { throw "not installed: $path" }
+          }
+
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $run = Start-Process pluginval\pluginval.exe -Wait -PassThru -NoNewWindow -RedirectStandardOutput pluginval.log `
+            -ArgumentList "--strictness-level 5 --validate-in-process --validate `"$plugin`""
+          Get-Content pluginval.log
+          if ($run.ExitCode -ne 0) { throw "pluginval exited with $($run.ExitCode)" }
+
+          $run = Start-Process "$app\unins000.exe" -Wait -PassThru -ArgumentList $quiet
+          if ($run.ExitCode -ne 0) { throw "uninstaller exited with $($run.ExitCode)" }
+          if (Test-Path $plugin) { throw "uninstall left $plugin behind" }
+          "Installed, validated and uninstalled cleanly."
+
+      # Archive before uploading: upload-artifact drops the executable bit,
+      # which would leave the Mac bundles unable to load.
+      - name: Package
+        run: |
+          cd dist
+          name="YggdrasilPlus-${{ matrix.name }}"
+          case "$RUNNER_OS" in
+            macOS) ditto -c -k --keepParent "$name" "$name.zip" ;;
+            Windows) 7z a -tzip "$name.zip" "$name" ;;
+            Linux) zip -qry "$name.zip" "$name" ;;
+          esac
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: YggdrasilPlus-${{ matrix.name }}
+          path: |
+            dist/*.zip
+            dist/*-Setup.exe
+          if-no-files-found: error
+
+  # Attach the packages to a draft release. Drafts are visible only to people
+  # with write access; publishing one is a manual step on GitHub.
+  draft-release:
+    name: Draft release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: draft-release
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Create draft release
+        run: |
+          gh release create "build-${{ github.run_number }}" packages/* --draft \
+            --target "$GITHUB_SHA" \
+            --title "wavRely Yggdrasil Plus, build ${{ github.run_number }}" \
+            --notes "Automated build of $GITHUB_SHA. See README.md in each package for install steps."

@@ -1,0 +1,104 @@
+# Yggdrasil+ emulation
+
+![The plugin's front panel](docs/panel.png)
+
+**wavRely Yggdrasil Plus 1.2.0** puts your audio through a model of the Schiit Yggdrasil+ DAC. Choose either converter: **LIM** (Less Is More) or **Singular**. It runs as VST3 and standalone on Windows, macOS and Linux, Audio Unit on macOS and LV2 on Linux.
+
+This is an independent project. It is not made, endorsed or supported by Schiit Audio.
+
+## Controls
+
+The front panel is a Blender model of the black unit, measured from Schiit's product photographs. Click the buttons, or the lamps and symbols themselves. Drag the window's edge to resize it.
+
+| On the panel | What it does |
+|---|---|
+| Left button | Switches between LIM (first lamp) and Singular (second lamp) |
+| Centre button | Bypass: passes the input through bit for bit. The input and rate lamps go out |
+| Right button | Steps through NOS (triangle), phase invert (cross), both, neither |
+| 44, 48, X1 to X8 lamps | Show the session's sample rate |
+
+- **LIM:** four 16-bit DAC8812 converters with an op-amp output stage.
+- **Singular:** 7-bit, 6 MHz modulator, resistor ladder and discrete output stage.
+- **NOS:** bypasses the closed-form digital filter.
+
+The line under the unit says what is on. The choice of what each button and lamp does is this project's: I could not read the owner's manual, so the hardware's may differ. The maker's logo is replaced by a plain emblem.
+
+The level is unchanged: 0 dBFS in is 0 dBFS out. The real unit is very clean, so expect a very small effect. NOS is the one setting that changes the tone clearly, because it rolls off the treble by 2.6 dB at 20 kHz in a 48 kHz session.
+
+## Sample rate and bit depth
+
+What goes in is what comes out: the same sample rate, number of samples and precision.
+
+- **In a host,** audio stays 32-bit or 64-bit float, whichever the host sends, at the session's rate. The rates and bit depths of the converters exist only inside the model.
+- **With the WAV renderer,** the output file keeps the input file's rate, bit depth, sample type, channels and length. 8, 16, 24 and 32-bit PCM and 32 and 64-bit float work. Depths up to 24 bits are dithered.
+- **The host sets the depth of exported files.** A plugin never sees whether a file was 16 or 24-bit, so choose the export format in the host.
+- **The standalone app** starts with its input muted, to prevent feedback. Turn that off in its audio settings to hear anything.
+
+## Known and inferred
+
+| | LIM | Singular |
+|---|---|---|
+| Level, distortion, noise, crosstalk, hum | Schiit's lab report, 2021 | Schiit's lab report, 2025 |
+| Converter | DAC8812 data sheet. Individual chips chosen to match the report's harmonics | Architecture published. Modulator order and ladder details inferred |
+| Analog stage | Layout read from Schiit's photograph. Component values inferred | Response and distortion only. No photograph or schematic was found |
+| Digital filter | Published behaviour, inferred coefficients | Same |
+
+No public schematic exists that I could find, so this is a reconstruction, not a trace of the real board. Every part is listed with its basis in [docs/BOARD.md](docs/BOARD.md) and [docs/COMPONENTS.md](docs/COMPONENTS.md).
+
+## Against Schiit's lab reports
+
+| | LIM, Schiit | LIM, plugin | Singular, Schiit | Singular, plugin |
+|---|---|---|---|---|
+| Output, V rms | 4.032 / 4.027 | 4.032 / 4.027 | 4.096 / 4.094 | 4.096 / 4.094 |
+| THD+N, % | 0.00118 / 0.00176 | 0.00105 / 0.00163 | 0.00098 / 0.00100 | 0.00095 / 0.00098 |
+| SNR, A-weighted, dB | 110.8 / 110.7 | 110.8 / 110.8 | 105.1 / 105.3 | 105.3 / 105.3 |
+| Second harmonic, dB | -125.8 / -121.2 | -123.5 / -119.1 | -123.7 / -115.9 | -123.0 / -115.9 |
+| Third harmonic, dB | -108.4 / -101.7 | -109.0 / -101.3 | -102.4 / -102.1 | -102.4 / -102.1 |
+| Crosstalk at 10 kHz, dB | -126.6 / -119.2 | -125.8 / -119.2 | -121.9 / -116.3 | -122.5 / -116.2 |
+
+Left / right. The model was tuned to these reports, so the table confirms the tuning. It has not been compared with a real unit. The full set is in [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md).
+
+## Install
+
+- **Windows:** copy the whole `wavRely Yggdrasil Plus.vst3` folder to `C:\Program Files\Common Files\VST3`.
+- **Linux:** copy `wavRely Yggdrasil Plus.vst3` to `~/.vst3`, or the `.lv2` folder to `~/.lv2`.
+- **macOS:** install Xcode and [CMake](https://cmake.org/download), then double-click `build-mac.command`. It builds the plugin and installs it for the current user.
+
+The ready-made plugins are not code-signed, so Windows may warn about them.
+
+## Testing status
+
+- **Linux:** the VST3 passes pluginval at strictness 10 and the included host test, in 32 and 64 bits, at 44.1 to 384 kHz.
+- **Windows:** the VST3 was cross-compiled from Linux and passes the same host test under Wine. It has not been run on a real Windows machine.
+- **Renderer:** 216 files, at 17 sample rates from 8 to 768 kHz and 6 bit depths, came out in the format they went in.
+- **macOS:** not built yet. The included GitHub workflow builds and tests it.
+- It has not been tried in a commercial DAW.
+
+## Build from source
+
+You need CMake 3.22 or later, a C++17 compiler and an internet connection. CMake downloads JUCE 9.0.7 itself. The Linux packages are listed in [build.yml](.github/workflows/build.yml).
+
+```sh
+cmake -S . -B build -DYGGDRASIL_BUILD_PLUGIN=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+```
+
+On GitHub, the included workflow builds all three systems, with a Windows installer, on every push.
+
+Check that files keep their format: `python3 tools/format_test.py build/yggdrasil_render`
+
+Render the front panel again (needs `pip install bpy shapely pillow numpy`): `python3 faceplate/faceplate.py --out assets`. The finished scene is `faceplate/panel.blend`.
+
+Render a WAV file without a host: `build/yggdrasil_render in.wav out.wav [lim|singular] [nos] [invert]`
+
+## Documents
+
+- [Design and latency](docs/DESIGN.md)
+- [Board map](docs/BOARD.md)
+- [Component models](docs/COMPONENTS.md)
+- [Measurements](docs/MEASUREMENTS.md)
+- [Sources](docs/SOURCES.md)
+
+## Licences
+
+JUCE 9 has its own [licence terms](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). The ready-made Windows plugin was built with [JUCE 7.0.12](https://github.com/juce-framework/JUCE/blob/7.0.12/LICENSE.md). No licence has been chosen for this project's own code.

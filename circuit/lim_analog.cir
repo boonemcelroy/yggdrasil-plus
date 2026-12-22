@@ -1,0 +1,82 @@
+* Yggdrasil+ LIM analog card, one channel, from the DAC8812 ladders to the XLR
+* Topology read from Schiit's photograph of card SA2059. Values inferred,
+* except RFB (on-chip, data sheet), COUT (data sheet) and the output resistance
+* (Schiit's specification). Reference designators follow the card where legible.
+*
+* Each ladder is a current source into its I/V amplifier's virtual earth.
+* Full scale is VREF / 5k = 2 mA; 0 dBFS uses 0.3 of it, 0.3 mA either side of
+* the 1 mA midpoint. Halves A get the word, halves B its complement.
+
+.param RFB=5k CIV=75p RIN=2.00k RF=1.91k RS=499 CMID=470p CFB=150p
+
+* ---- U9 and U10: four ladders. AC magnitude 1 = 0 dBFS -------------------
+IA1 0 sa1 DC 1m AC 0.3m
+IB1 0 sb1 DC 1m AC -0.3m
+IA2 0 sa2 DC 1m AC 0.3m
+IB2 0 sb2 DC 1m AC -0.3m
+CA1 sa1 0 50p
+CB1 sb1 0 50p
+CA2 sa2 0 50p
+CB2 sb2 0 50p
+
+* ---- I/V stages: on-chip feedback resistors, C40 / C41 and twins ---------
+.subckt opamp inp inn out
+* 125 dB open-loop gain, 50 MHz gain-bandwidth (LME49724 family)
+G1 0 x inp inn 1
+R1 x 0 1.778e6
+C1 x 0 3.183n
+E1 out 0 x 0 1
+.ends
+XA1 0 sa1 va1 opamp
+RA1 va1 sa1 {RFB}
+CFA1 va1 sa1 {CIV}
+XB1 0 sb1 vb1 opamp
+RB1 vb1 sb1 {RFB}
+CFB1 vb1 sb1 {CIV}
+XA2 0 sa2 va2 opamp
+RA2 va2 sa2 {RFB}
+CFA2 va2 sa2 {CIV}
+XB2 0 sb2 vb2 opamp
+RB2 vb2 sb2 {RFB}
+CFB2 vb2 sb2 {CIV}
+
+* ---- Differential multiple-feedback filter, LME49724 ---------------------
+R20 va1 na {RIN}
+R21 va2 na {RIN}
+R22 vb1 nb {RIN}
+R23 vb2 nb {RIN}
+CMID na nb {CMID}
+RSA na ia {RS}
+RSB nb ib {RS}
+R24 op na {RF}
+R24B on nb {RF}
+CFBA op ia {CFB}
+CFBB on ib {CFB}
+* fully differential op amp, 125 dB, 50 MHz, common mode held at 0 V
+GD 0 xd ib ia 1
+RD xd 0 1.778e6
+CD xd 0 3.183n
+EP op 0 xd 0 0.5
+EN on 0 xd 0 -0.5
+
+* ---- Build-outs R39, R40 and a 200k analyser input -----------------------
+R39 op pin2 37.4
+R40 on pin3 37.4
+RL pin2 pin3 200k
+
+.control
+set wr_singlescale
+set wr_vecnames
+ac dec 100 10 10meg
+let out = pin2 - pin3
+let re = real(out)
+let im = imag(out)
+wrdata lim_ac.txt re im
+noise v(pin2,pin3) IA1 dec 20 20 20k
+setplot noise2
+print onoise_total
+op
+print va1 vb1
+quit
+.endc
+.end
