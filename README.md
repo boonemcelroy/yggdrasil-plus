@@ -1,14 +1,14 @@
 # Yggdrasil+ emulation
 
-![The plugin's front panel](docs/panel.png)
+![The plugin's window](docs/panel.png)
 
-**wavRely Yggdrasil Plus 1.2.0** puts your audio through a model of the Schiit Yggdrasil+ DAC. Choose either converter: **LIM** (Less Is More) or **Singular**. It runs as VST3 and standalone on Windows, macOS and Linux, Audio Unit on macOS and LV2 on Linux.
+**wavRely Yggdrasil Plus 1.3.0** puts your audio through a model of the Schiit Yggdrasil+ DAC. Choose either converter: **LIM** (Less Is More) or **Singular**. It runs as VST3 and standalone on Windows, macOS and Linux, Audio Unit on macOS and LV2 on Linux.
 
 This is an independent project. It is not made, endorsed or supported by Schiit Audio.
 
 ## Controls
 
-The front panel is a Blender model of the black unit, measured from Schiit's product photographs. Click the buttons, or the lamps and symbols themselves. Drag the window's edge to resize it.
+The window shows the whole black unit on a black glass table, modelled in Blender. The viewpoint, sizes and light were matched to Schiit's product photograph. Click the buttons, or the lamps and symbols themselves. Drag the window's edge to resize it.
 
 | On the panel | What it does |
 |---|---|
@@ -21,7 +21,7 @@ The front panel is a Blender model of the black unit, measured from Schiit's pro
 - **Singular:** 7-bit, 6 MHz modulator, resistor ladder and discrete output stage.
 - **NOS:** bypasses the closed-form digital filter.
 
-The line under the unit says what is on. The choice of what each button and lamp does is this project's: I could not read the owner's manual, so the hardware's may differ. The maker's logo is replaced by a plain emblem.
+The line at the bottom of the window says what is on. The choice of what each button and lamp does is this project's: I could not read the owner's manual, so the hardware's may differ. The maker's logo is replaced by a plain emblem, on the front and on the top.
 
 The level is unchanged: 0 dBFS in is 0 dBFS out. The real unit is very clean, so expect a very small effect. NOS is the one setting that changes the tone clearly, because it rolls off the treble by 2.6 dB at 20 kHz in a 48 kHz session.
 
@@ -87,7 +87,7 @@ On GitHub, the included workflow builds all three systems, with a Windows instal
 
 Check that files keep their format: `python3 tools/format_test.py build/yggdrasil_render`
 
-Render the front panel again (needs `pip install bpy shapely pillow numpy`): `python3 faceplate/faceplate.py --out assets`. The finished scene is `faceplate/panel.blend`.
+Render the pictures again (needs `pip install bpy shapely pillow numpy`): `python3 faceplate/faceplate.py --out assets`. The finished scene is `faceplate/panel.blend`.
 
 Render a WAV file without a host: `build/yggdrasil_render in.wav out.wav [lim|singular] [nos] [invert]`
 

@@ -1,5 +1,5 @@
 // Yggdrasil+ emulation
-// PluginEditor.cpp - front panel drawing and controls.
+// PluginEditor.cpp - drawing of the unit and controls.
 
 #include "PluginEditor.h"
 
@@ -38,17 +38,18 @@ YggdrasilEditor::YggdrasilEditor(YggdrasilProcessor& p)
     const auto layout = juce::JSON::parse(juce::String::fromUTF8(Assets::layout_json, Assets::layout_jsonSize));
     strip_ = rectangleFrom(layout["strip"]);
     if (const auto* lamps = layout["lamps"].getDynamicObject())
-        for (const auto& lamp : lamps->getProperties()) lamps_.emplace_back(lamp.name.toString(), rectangleFrom(lamp.value));
+        for (const auto& lamp : lamps->getProperties())
+            lamps_.push_back({lamp.name.toString(), {rectangleFrom(lamp.value[0]), rectangleFrom(lamp.value[1])}});
     for (const char* name : {"left", "centre", "right"}) {
         const auto b = layout["buttons"][name];
-        const float r = (float)b[2];
-        buttons_.emplace_back(name, juce::Rectangle<float>((float)b[0] - r, (float)b[1] - r, 2.0f * r, 2.0f * r));
+        buttons_.push_back({name, {rectangleFrom(b[0]), rectangleFrom(b[1])}});
     }
 
-    auto button = [this](size_t i) { return buttons_[i].second; };
-    auto lamp = [this](const char* name) {
+    auto button = [this](size_t i) { return buttons_[i].places[0]; };
+    // A lamp together with the symbol above it
+    auto lamp = [this, &layout](const char* name) {
         for (const auto& l : lamps_)
-            if (l.first == name) return l.second.expanded(0.0f, l.second.getHeight() * 0.25f).withTop(l.second.getY() - l.second.getHeight() * 1.6f);
+            if (l.name == name) return l.places[0].getUnion(rectangleFrom(layout["symbols"][name]));
         return juce::Rectangle<float>();
     };
     auto place = [this](HotSpot&, juce::Rectangle<float> r) { spotPlaces_.push_back(r); };
@@ -79,7 +80,7 @@ YggdrasilEditor::YggdrasilEditor(YggdrasilProcessor& p)
     setOpaque(true);
     const double aspect = (double)off_.getWidth() / off_.getHeight();
     setResizable(true, false);
-    setResizeLimits(800, juce::roundToInt(800 / aspect), 2400, juce::roundToInt(2400 / aspect));
+    setResizeLimits(720, juce::roundToInt(720 / aspect), 2400, juce::roundToInt(2400 / aspect));
     getConstrainer()->setFixedAspectRatio(aspect);
     setSize(1200, juce::roundToInt(1200 / aspect));
     startTimerHz(30);
@@ -175,14 +176,15 @@ void YggdrasilEditor::paint(juce::Graphics& g) {
     g.drawImage(offScaled_, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     const auto lit = litLamps();
     for (const auto& lamp : lamps_)
-        if (lit.contains(lamp.first)) drawPlace(g, onScaled_, lamp.second, false);
+        if (lit.contains(lamp.name))
+            for (const auto& place : lamp.places) drawPlace(g, onScaled_, place, false);
     for (size_t i = 0; i < 3; ++i)
-        if (spots_[i]->isDown()) drawPlace(g, downScaled_, buttons_[i].second, true);
+        if (spots_[i]->isDown())
+            for (const auto& place : buttons_[i].places) drawPlace(g, downScaled_, place, true);
 
-    // In the dark under the unit, between its feet
-    const float unit = (float)getWidth() / 418.4f; // one millimetre of the panel
-    g.setColour(juce::Colour(0xffa9abb0));
-    g.setFont(textFont(juce::jmax(12.0f, 4.9f * unit)));
-    g.drawText(status(), juce::Rectangle<float>(50.0f * unit, 77.5f * unit, (418.4f - 100.0f) * unit, 9.0f * unit),
-               juce::Justification::centred);
+    // In the dark under the reflection
+    const float height = (float)getHeight();
+    g.setColour(juce::Colour(0xff8d8f94));
+    g.setFont(textFont(juce::jmax(11.0f, 0.020f * height)));
+    g.drawText(status(), getLocalBounds().toFloat().withTop(height * 0.945f).withBottom(height * 0.985f), juce::Justification::centred);
 }

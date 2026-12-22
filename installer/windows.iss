@@ -1,10 +1,10 @@
 ; wavRely Yggdrasil Plus - Windows installer (Inno Setup 6).
 ;
 ; Build from the repository root:
-;   iscc /DAppVersion=1.2.0 /DSourceDir=<folder with VST3, Standalone, docs> installer\windows.iss
+;   iscc /DAppVersion=1.3.0 /DSourceDir=<folder with VST3, Standalone, docs> installer\windows.iss
 
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "1.3.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\YggdrasilPlus-Windows-x64"

@@ -1,9 +1,10 @@
 // Yggdrasil+ emulation
-// PluginEditor.h - the front panel, rendered in Blender (faceplate/).
+// PluginEditor.h - the plugin's window: the whole unit, rendered in Blender (faceplate/).
 //
-// Three pictures of the same panel: at rest, with every lamp lit, and with
+// Three pictures of the same view: at rest, with every lamp lit, and with
 // every button pressed. A lit lamp or a pressed button is drawn by copying its
-// place from the second or third picture. The buttons are the real unit's:
+// place, and its reflection's, from the second or third picture. The buttons
+// are the real unit's:
 //
 //   left     LIM or Singular, shown by the two lamps beside it
 //   centre   bypass; the input and rate lamps go out
@@ -63,8 +64,13 @@ private:
 
     YggdrasilProcessor& processor_;
     juce::Image off_, on_, down_, offScaled_, onScaled_, downScaled_;
-    juce::Rectangle<float> strip_;                       // part of the panel covered by on_ and down_, in picture pixels
-    std::vector<std::pair<juce::String, juce::Rectangle<float>>> lamps_, buttons_;
+    juce::Rectangle<float> strip_;                       // part of the picture covered by on_ and down_, in picture pixels
+
+    struct Part {
+        juce::String name;
+        juce::Rectangle<float> places[2];                // itself and its reflection
+    };
+    std::vector<Part> lamps_, buttons_;
     std::vector<std::unique_ptr<HotSpot>> spots_;
     std::vector<juce::Rectangle<float>> spotPlaces_;
 

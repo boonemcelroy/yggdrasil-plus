@@ -38,8 +38,8 @@ Latency does not change with the model or NOS. The hardware LIM stops at 192 kHz
 | `src/dsp/YggdrasilDAC.*` | The complete unit |
 | `src/dsp/Decimate.h`, `Filters.h`, `Random.h` | Shared filters and random numbers |
 | `src/plugin/` | JUCE plugin and front panel |
-| `faceplate/` | Blender model of the front panel, and the script that builds and renders it |
-| `assets/` | The rendered panel: at rest, lamps lit, buttons pressed, and where each one is |
+| `faceplate/` | Blender model of the unit, and the script that builds and renders it |
+| `assets/` | The rendered unit: at rest, lamps lit, buttons pressed, and where each one is |
 | `circuit/` | ngspice netlists and their check |
 | `tools/measure.py` | Repeats Schiit's lab tests on the model |
 | `tools/fit_lim.cpp` | Picks the emulated LIM's converter chips |
