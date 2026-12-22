@@ -60,18 +60,18 @@ Left / right. The model was tuned to these reports, so the table confirms the tu
 
 ## Install
 
-- **Windows:** copy the whole `wavRely Yggdrasil Plus.vst3` folder to `C:\Program Files\Common Files\VST3`.
+- **Windows:** run the Setup program, or copy the whole `wavRely Yggdrasil Plus.vst3` folder to `C:\Program Files\Common Files\VST3`.
 - **Linux:** copy `wavRely Yggdrasil Plus.vst3` to `~/.vst3`, or the `.lv2` folder to `~/.lv2`.
-- **macOS:** install Xcode and [CMake](https://cmake.org/download), then double-click `build-mac.command`. It builds the plugin and installs it for the current user.
+- **macOS (11 or later, Apple silicon or Intel):** copy the `.component` to `~/Library/Audio/Plug-Ins/Components` and the `.vst3` to `~/Library/Audio/Plug-Ins/VST3`. If macOS refuses to open them, run `xattr -dr com.apple.quarantine` on each. To build them yourself, install Xcode and [CMake](https://cmake.org/download) and double-click `build-mac.command`.
 
-The ready-made plugins are not code-signed, so Windows may warn about them.
+The ready-made plugins are not code-signed, so Windows and macOS may warn about them.
 
 ## Testing status
 
 - **Linux:** the VST3 passes pluginval at strictness 10 and the included host test, in 32 and 64 bits, at 44.1 to 384 kHz.
-- **Windows:** the VST3 was cross-compiled from Linux and passes the same host test under Wine. It has not been run on a real Windows machine.
+- **Windows:** built on Windows by GitHub, where the installer is run and the installed VST3 passes pluginval at strictness 5.
+- **macOS:** built on a Mac by GitHub for Apple silicon and Intel, where the Audio Unit passes Apple's `auval` and the VST3 passes pluginval at strictness 5.
 - **Renderer:** 216 files, at 17 sample rates from 8 to 768 kHz and 6 bit depths, came out in the format they went in.
-- **macOS:** not built yet. The included GitHub workflow builds and tests it.
 - It has not been tried in a commercial DAW.
 
 ## Build from source
@@ -101,4 +101,4 @@ Render a WAV file without a host: `build/yggdrasil_render in.wav out.wav [lim|si
 
 ## Licences
 
-JUCE 9 has its own [licence terms](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). The ready-made Windows plugin was built with [JUCE 7.0.12](https://github.com/juce-framework/JUCE/blob/7.0.12/LICENSE.md). No licence has been chosen for this project's own code.
+JUCE 9 has its own [licence terms](https://github.com/juce-framework/JUCE/blob/9.0.7/LICENSE.md). No licence has been chosen for this project's own code.

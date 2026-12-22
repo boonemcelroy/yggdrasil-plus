@@ -110,8 +110,6 @@ juce::StringArray YggdrasilEditor::litLamps() const {
 }
 
 juce::String YggdrasilEditor::status() const {
-    for (const auto& s : spots_)
-        if (s->isOver() || s->hasKeyboardFocus(false)) return s->helpText;
     juce::String text;
     if (bypassOn_) {
         text << "Bypassed";
@@ -120,6 +118,8 @@ juce::String YggdrasilEditor::status() const {
         if (nosOn_) text << ", NOS";
         if (invertOn_) text << ", phase inverted";
     }
+    for (const auto& s : spots_)
+        if (s->isOver() || s->hasKeyboardFocus(false)) return text + "   |   " + s->helpText;
     if (rate_ > 0.0) text << "   |   In and out: " << juce::String(rate_ / 1000.0) << " kHz, " << bits_ << "-bit float";
     return text;
 }

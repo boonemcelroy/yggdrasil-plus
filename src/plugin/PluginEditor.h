@@ -29,6 +29,7 @@ public:
         : juce::Button(name), helpText(std::move(help)), round_(isRound) {
         setTitle(name);
         setHelpText(helpText);
+        setMouseClickGrabsKeyboardFocus(false); // Tab still reaches it
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
     }
     bool hitTest(int x, int y) override {
