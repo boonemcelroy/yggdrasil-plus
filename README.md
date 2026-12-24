@@ -2,7 +2,7 @@
 
 ![The plugin's window](docs/panel.png)
 
-**wavRely Yggdrasil Plus 1.3.0** puts your audio through a model of the Schiit Yggdrasil+ DAC. Choose either converter: **LIM** (Less Is More) or **Singular**. It runs as VST3 and standalone on Windows, macOS and Linux, Audio Unit on macOS and LV2 on Linux.
+**wavRely Yggdrasil Plus 1.4.0** puts your audio through a model of the Schiit Yggdrasil+ DAC. Choose either converter: **LIM** (Less Is More) or **Singular**. It runs as VST3 and standalone on Windows, macOS and Linux, Audio Unit on macOS and LV2 on Linux.
 
 This is an independent project. It is not made, endorsed or supported by Schiit Audio.
 
@@ -15,6 +15,7 @@ The window shows the whole black unit on a black glass table, modelled in Blende
 | Left button | Switches between LIM (first lamp) and Singular (second lamp) |
 | Centre button | Bypass: passes the input through bit for bit. The input and rate lamps go out |
 | Right button | Steps through NOS (triangle), phase invert (cross), both, neither |
+| Square, ring, ring with line, three dots | HD, Soft filter, Body, Master (see below) |
 | 44, 48, X1 to X8 lamps | Show the session's sample rate |
 
 - **LIM:** four 16-bit DAC8812 converters with an op-amp output stage.
@@ -24,6 +25,19 @@ The window shows the whole black unit on a black glass table, modelled in Blende
 The line at the bottom of the window says what is on. The choice of what each button and lamp does is this project's: I could not read the owner's manual, so the hardware's may differ. The maker's logo is replaced by a plain emblem, on the front and on the top.
 
 The level is unchanged: 0 dBFS in is 0 dBFS out. The real unit is very clean, so expect a very small effect. NOS is the one setting that changes the tone clearly, because it rolls off the treble by 2.6 dB at 20 kHz in a 48 kHz session.
+
+## Four additions
+
+These are this project's own. The real unit does not have them. All are off at first, and with all four off the output is bit for bit that of version 1.3.0. They work with either converter and can be combined.
+
+| Symbol | Switch | What it does |
+|---|---|---|
+| Square | **HD** | Keeps the converters, but nothing is lost to their rounding, and noise and hum are 12 dB lower. Silence drops from -106 to -126 dBFS on LIM and from -103 to -133 dBFS or lower on Singular. The harmonics stay |
+| Ring | **Soft filter** | A gentler digital filter with the figures of the PMD-200. At 44.1 kHz it is flat to 20 kHz and 5.5 dB down at 21 kHz. No effect in NOS |
+| Ring with line | **Body** | Added warmth: second harmonic at -50 dB and third at -64 dB for a full-scale 1 kHz tone, about twice as much in the deep bass, and up to 0.6 dB more lows |
+| Three dots | **Master** | The unit's tone in 64-bit floating point: its harmonics, response and crosstalk, without converter rounding, dither, noise or hum. It does not clip above 0 dBFS. Takes the place of HD while both are on |
+
+Without Master, peaks beyond full scale clip as in the modelled converters: LIM above about +10 dBFS, Singular above about +1.9 dBFS.
 
 ## Sample rate and bit depth
 
@@ -89,7 +103,7 @@ Check that files keep their format: `python3 tools/format_test.py build/yggdrasi
 
 Render the pictures again (needs `pip install bpy shapely pillow numpy`): `python3 faceplate/faceplate.py --out assets`. The finished scene is `faceplate/panel.blend`.
 
-Render a WAV file without a host: `build/yggdrasil_render in.wav out.wav [lim|singular] [nos] [invert]`
+Render a WAV file without a host: `build/yggdrasil_render in.wav out.wav [lim|singular] [nos] [invert] [hd] [soft] [body] [master]`
 
 ## Documents
 

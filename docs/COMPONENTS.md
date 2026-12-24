@@ -52,3 +52,12 @@ The higher harmonics in the report, H4 to H10 at -128 to -137 dB, are close to i
 ## Chassis (both models)
 
 Hum lines, crosstalk and channel balance are set directly from each lab report. Crosstalk rises 6 dB per octave.
+
+## Additions, not part of the unit
+
+| Switch | Values | Basis |
+|---|---|---|
+| Soft filter | 168 taps per phase, passband to 0.4535 of the sample rate, 120 dB down from 0.5 | Figures of the PMD-200 filter. Windowed sinc, not its coefficients |
+| Body | Second harmonic -50 dB and third -64 dB at 0 dBFS and 1 kHz, more below 180 Hz, +0.6 dB shelf below 120 Hz | Own voicing |
+| HD | Noise and hum 12 dB lower | Own choice |
+| Master, LIM second harmonic | -123.4 / -119.0 dB | Set to the full model's |

@@ -13,6 +13,10 @@ static juce::AudioProcessorValueTreeState::ParameterLayout createLayout() {
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"nos", 1}, "NOS", false));
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"phase", 1}, "Phase Invert", false));
     layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"bypass", 2}, "Bypass", false));
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"hd", 3}, "HD", false));
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"soft", 3}, "Soft Filter", false));
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"body", 3}, "Body", false));
+    layout.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID {"master", 3}, "Master", false));
     return layout;
 }
 
@@ -24,12 +28,20 @@ YggdrasilProcessor::YggdrasilProcessor()
       model_(parameters.getRawParameterValue("model")),
       nos_(parameters.getRawParameterValue("nos")),
       phase_(parameters.getRawParameterValue("phase")),
-      bypass_(parameters.getRawParameterValue("bypass")) {}
+      bypass_(parameters.getRawParameterValue("bypass")),
+      hd_(parameters.getRawParameterValue("hd")),
+      soft_(parameters.getRawParameterValue("soft")),
+      body_(parameters.getRawParameterValue("body")),
+      master_(parameters.getRawParameterValue("master")) {}
 
 void YggdrasilProcessor::applySwitches() {
     dac_.setModel(model_->load(std::memory_order_relaxed) < 0.5f ? yggdrasil::Model::Lim : yggdrasil::Model::Singular);
     dac_.setNos(nos_->load(std::memory_order_relaxed) > 0.5f);
     dac_.setPhaseInvert(phase_->load(std::memory_order_relaxed) > 0.5f);
+    dac_.setHd(hd_->load(std::memory_order_relaxed) > 0.5f);
+    dac_.setSoftFilter(soft_->load(std::memory_order_relaxed) > 0.5f);
+    dac_.setBody(body_->load(std::memory_order_relaxed) > 0.5f);
+    dac_.setMaster(master_->load(std::memory_order_relaxed) > 0.5f);
 }
 
 void YggdrasilProcessor::prepareToPlay(double sampleRate, int) {

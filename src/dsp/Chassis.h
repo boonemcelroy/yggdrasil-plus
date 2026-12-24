@@ -13,6 +13,7 @@
 #include <cmath>
 
 #include "Filters.h"
+#include "Precision.h"
 
 namespace yggdrasil {
 
@@ -34,7 +35,8 @@ inline const ChassisCalibration& chassisCalibration(Model m) {
 
 class Chassis {
 public:
-    void prepare(double convRate, Model m) {
+    void prepare(double convRate, Model m, Precision precision) {
+        const double level = precision == Precision::Master ? 0.0 : precision == Precision::Hd ? std::pow(10.0, -kHdQuieterDb / 20.0) : 1.0;
         const ChassisCalibration& c = chassisCalibration(m);
         const double w = 2.0 * kPi * 60.0 / convRate;
         cosW_ = std::cos(w);
@@ -42,6 +44,7 @@ public:
         for (int ch = 0; ch < 2; ++ch) {
             for (int k = 0; k < 4; ++k)
                 hum_[ch][k] = c.hum[ch][k] <= -199.0 ? 0.0 : std::pow(10.0, c.hum[ch][k] / 20.0) / c.fullScaleVrms;
+            for (double& h : hum_[ch]) h *= level;
             // Capacitive coupling: rises 6 dB per octave.
             couple_[ch] = std::pow(10.0, c.crosstalk10k[ch] / 20.0) * convRate / (2.0 * kPi * 10000.0);
         }

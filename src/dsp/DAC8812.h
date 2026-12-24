@@ -16,9 +16,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 #include "Random.h"
 
@@ -104,6 +106,9 @@ public:
         prev_ = code;
         return look(bit_, code) + offset_ + look(on_, up) - look(off_, down);
     }
+    // The same word on a converter that has settled: no switching glitch.
+    double settled(int32_t word) const { return look(bit_, (uint32_t)(word + 32768)) + offset_; }
+
     double worstInl() const {
         double w = 0.0;
         for (auto& h : half_) w = std::fmax(w, h.worstInl());
@@ -130,6 +135,42 @@ private:
     uint32_t prev_ = 0x8000;
 };
 
+// Master: the converter's bending of the signal as a continuous curve, free of
+// steps. It is the settled ladder error averaged over neighbouring words, as
+// dither would, and read between words by interpolation.
+class LimCurve {
+public:
+    void build(const LimConverter& dac, double restWord) {
+        std::vector<double> error((size_t)kWords);
+        for (int i = 0; i < kWords; ++i) error[(size_t)i] = dac.settled(i - 32768) - (double)(i - 32768);
+        std::vector<double> bell((size_t)(2 * kReach + 1));
+        for (int k = -kReach; k <= kReach; ++k) bell[(size_t)(k + kReach)] = std::exp(-0.5 * (double)(k * k) / (kSigma * kSigma));
+        curve_.assign((size_t)kWords, 0.0);
+        for (int i = 0; i < kWords; ++i) {
+            double sum = 0.0, weight = 0.0;
+            for (int k = std::max(-kReach, -i); k <= std::min(kReach, kWords - 1 - i); ++k) {
+                sum += bell[(size_t)(k + kReach)] * error[(size_t)(i + k)];
+                weight += bell[(size_t)(k + kReach)];
+            }
+            curve_[(size_t)i] = sum / weight;
+        }
+        rest_ = 0.0;
+        rest_ = at(restWord); // silence in is silence out
+    }
+    // Error in LSBs at any word. Constant beyond the converter's range.
+    double at(double word) const {
+        const double p = std::fmin(std::fmax(word + 32768.0, 0.0), (double)(kWords - 1) - 1e-6);
+        const int i = (int)p;
+        return curve_[(size_t)i] + (p - (double)i) * (curve_[(size_t)i + 1] - curve_[(size_t)i]) - rest_;
+    }
+
+private:
+    static constexpr int kWords = 65536, kReach = 48;
+    static constexpr double kSigma = 16.0;
+    std::vector<double> curve_;
+    double rest_ = 0.0;
+};
+
 // 24-bit (or longer) words to the DAC8812's 16 bits: TPDF dither and
 // first-order error feedback. Schiit does not describe this step. It is
 // inferred from the LIM's lab report, where a -140 dBFS tone is still
@@ -138,6 +179,12 @@ class LimRequantizer {
 public:
     void prepare(uint64_t seed) { rng_.reseed(seed); reset(); }
     void reset() { e_ = 0.0; }
+    // HD: plain rounding with dither. The caller adds back what was rounded
+    // away, dither included, so neither is left in the audio.
+    int32_t round(double lsbs) {
+        const double y = std::floor(lsbs + rng_.uniform() - rng_.uniform() + 0.5);
+        return (int32_t)std::fmin(std::fmax(y, -32768.0), 32767.0);
+    }
     int32_t process(double lsbs) {
         const double u = lsbs - e_;
         const double y = std::floor(u + rng_.uniform() - rng_.uniform() + 0.5);

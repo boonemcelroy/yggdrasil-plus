@@ -67,3 +67,54 @@ Other results from the emulation:
 - Linearity at -120 dBFS: +0.14 / -0.57 dB
 - Silence, unweighted 20 Hz to 20 kHz: -103.2 / -103.3 dBFS
 - CCIF 18 + 19 kHz, 0 dBFS peak, d2 + d3: -102.0 / -101.5 dB
+
+## The added switches
+
+Made by the same script with the switch's name added, such as `python3 tools/measure.py build/yggdrasil_render lim hd`.
+
+### LIM
+
+| Test, L / R | All off | HD | Master | Body |
+|---|---|---|---|---|
+| Output, V rms | 4.032 / 4.027 | 4.032 / 4.027 | 4.032 / 4.027 | 4.028 / 4.023 |
+| THD+N at 0 dBFS, % | 0.001050 / 0.001631 | 0.000743 / 0.001377 | 0.000638 / 0.001305 | 0.339265 / 0.338986 |
+| SNR, A-weighted, dB | 110.8 / 110.8 | 128.2 / 128.0 | no noise / no noise | 110.8 / 110.8 |
+| H2, dB | -123.5 / -119.0 | -123.2 / -118.7 | -123.4 / -119.2 | -49.6 / -49.6 |
+| H3, dB | -109.0 / -101.3 | -109.1 / -101.2 | -109.2 / -101.2 | -63.6 / -63.5 |
+| H4, dB | -125.2 / -117.3 | -124.9 / -117.1 | below -140 / below -140 | -124.4 / -117.4 |
+| H5, dB | -108.3 / -104.4 | -108.4 / -104.4 | -108.3 / -104.3 | -108.3 / -104.4 |
+| H7, dB | -112.7 / -119.2 | -112.6 / -119.8 | -113.0 / -119.2 | -112.7 / -119.2 |
+| THD+N at -60 dBFS, dB | -34.2 / -30.2 | -38.4 / -32.6 | -82.9 / -64.5 | -34.2 / -30.2 |
+| Silence, unweighted 20 Hz to 20 kHz, dBFS | -106.4 / -106.5 | -126.1 / -126.0 | no noise / no noise | -106.4 / -106.5 |
+
+### Singular
+
+| Test, L / R | All off | HD | Master | Body |
+|---|---|---|---|---|
+| Output, V rms | 4.096 / 4.094 | 4.096 / 4.094 | 4.096 / 4.094 | 4.092 / 4.090 |
+| THD+N at 0 dBFS, % | 0.000951 / 0.000980 | 0.000760 / 0.000800 | 0.000759 / 0.000800 | 0.339328 / 0.339246 |
+| SNR, A-weighted, dB | 105.3 / 105.3 | 144.9 / 145.9 | no noise / no noise | 105.3 / 105.3 |
+| H2, dB | -123.2 / -115.9 | -123.7 / -115.9 | -123.7 / -115.9 | -49.6 / -49.6 |
+| H3, dB | -102.4 / -102.1 | -102.4 / -102.1 | -102.4 / -102.1 | -63.7 / -63.7 |
+| H4, dB | below -140 / below -140 | below -140 / below -140 | below -140 / below -140 | below -140 / below -140 |
+| H5, dB | below -140 / below -140 | below -140 / below -140 | below -140 / below -140 | below -140 / below -140 |
+| H7, dB | below -140 / below -140 | below -140 / below -140 | below -140 / below -140 | below -140 / below -140 |
+| THD+N at -60 dBFS, dB | -43.2 / -43.3 | -73.0 / -77.1 | -83.6 / -83.6 | -43.2 / -43.3 |
+| Silence, unweighted 20 Hz to 20 kHz, dBFS | -103.2 / -103.3 | -133.4 / -138.2 | no noise / no noise | -103.2 / -103.3 |
+
+### Above full scale
+
+1 kHz tone, right channel: change in level, and total distortion.
+
+| Input | LIM | LIM, Master | Singular | Singular, Master |
+|---|---|---|---|---|
+| +6 dBFS | 0.0 dB, -103 dB | 0.0 dB, -104 dB | -2.6 dB, -15 dB | 0.0 dB, -90 dB |
+| +12 dBFS | -0.7 dB, -23 dB | 0.0 dB, -106 dB | -8.1 dB, -10 dB | 0.0 dB, -96 dB |
+| +20 dBFS | -7.6 dB, -10 dB | 0.0 dB, -99 dB | -16.0 dB, -8 dB | 0.0 dB, -99 dB |
+
+### Soft filter at 44.1 kHz
+
+| | 18 kHz | 20 kHz | 21 kHz | 21.8 kHz |
+|---|---|---|---|---|
+| Normal filter | 0.0 dB | 0.0 dB | -0.1 dB | -1.7 dB |
+| Soft filter | 0.0 dB | 0.0 dB | -5.5 dB | -54.9 dB |

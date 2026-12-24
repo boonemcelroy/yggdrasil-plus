@@ -123,7 +123,7 @@ int main(int argc, char** argv) {
     auto p = format.createInstanceFromDescription(*found[0], 48000.0, 512, error);
     p->enableAllBuses();
     p->prepareToPlay(48000.0, 512);
-    for (const char* name : {"Model", "NOS", "Phase Invert", "Bypass"}) check(find(*p, name) != nullptr, juce::String("parameter ") + name);
+    for (const char* name : {"Model", "NOS", "Phase Invert", "Bypass", "HD", "Soft Filter", "Body", "Master"}) check(find(*p, name) != nullptr, juce::String("parameter ") + name);
 
     // State: set, save, change, restore. The host's edits reach the plugin
     // with the next audio block.
@@ -138,15 +138,37 @@ int main(int argc, char** argv) {
     };
     find(*p, "Model")->setValue(1.0f);
     find(*p, "NOS")->setValue(1.0f);
+    const auto additions = {"HD", "Soft Filter", "Body", "Master"};
+    for (const char* name : additions) {
+        check(find(*p, name)->getValue() < 0.5f, juce::String(name) + " is off at first");
+        find(*p, name)->setValue(1.0f);
+    }
     settle();
     juce::MemoryBlock state;
     p->getStateInformation(state);
     find(*p, "Model")->setValue(0.0f);
     find(*p, "NOS")->setValue(0.0f);
+    for (const char* name : additions) find(*p, name)->setValue(0.0f);
     settle();
     p->setStateInformation(state.getData(), (int)state.getSize());
     settle();
-    check(find(*p, "Model")->getValue() > 0.5f && find(*p, "NOS")->getValue() > 0.5f, "a saved session comes back");
+    bool back = find(*p, "Model")->getValue() > 0.5f && find(*p, "NOS")->getValue() > 0.5f;
+    for (const char* name : additions) back = back && find(*p, name)->getValue() > 0.5f;
+    check(back, "a saved session comes back");
+
+    // Master, still on, lets peaks far above full scale through.
+    find(*p, "Body")->setValue(0.0f);
+    find(*p, "NOS")->setValue(0.0f);
+    double peak = 0.0;
+    for (int n = 0; n < 100; ++n) {
+        for (int i = 0; i < 512; ++i)
+            for (int c = 0; c < 2; ++c) b.setSample(c, i, (float)(8.0 * std::sin(0.1 * (n * 512 + i))));
+        p->processBlock(b, midi);
+        if (n > 50) peak = std::max(peak, (double)b.getMagnitude(0, 512));
+    }
+    check(std::abs(peak - 8.0) < 0.02, "Master passes +18 dBFS, peak " + juce::String(peak, 3) + " for 8");
+    if (argc <= 3)
+        for (const char* name : additions) find(*p, name)->setValue(0.0f);
     find(*p, "NOS")->setValue(0.0f);
     find(*p, "Model")->setValue(argc > 3 ? 1.0f : 0.0f);
     settle();

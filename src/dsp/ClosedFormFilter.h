@@ -20,6 +20,13 @@
 // NOS mode bypasses the filter (YggdrasilDAC.cpp): each original is held for a full
 // input period. The delay is the same, so switching does not shift the audio.
 
+//
+// The Soft filter switch puts a gentler filter in its place, with the figures
+// of the Pacific Microsonics PMD-200: flat to 0.4535 fs, 120 dB down from
+// 0.5 fs, 168 taps per phase. It starts earlier and rings less. It is not
+// Schiit's, and it does not keep the original samples. It is centred in the
+// same 256 taps, so the delay does not change.
+
 #pragma once
 
 #include <vector>
@@ -58,6 +65,21 @@ public:
             }
             for (int k = 0; k < kTaps; ++k) phases_[(size_t)(p * kTaps + k)] /= sum;
         }
+        const double softBeta = kaiserBeta(kSoftAttenuationDb), softI0 = besselI0(softBeta);
+        soft_.assign((size_t)(L_ * kTaps), 0.0);
+        for (int p = 0; p < L_; ++p) {
+            double sum = 0.0;
+            for (int k = 0; k < kTaps; ++k) {
+                const double t = (double)(k - half) + (double)p / (double)L_;
+                const double r = t / kSoftHalf;
+                if (std::fabs(r) >= 1.0) continue;
+                const double x = kPi * 2.0 * kSoftCutoff * t;
+                const double s = (k == half && p == 0 ? 1.0 : std::sin(x) / x) * besselI0(softBeta * std::sqrt(1.0 - r * r)) / softI0;
+                soft_[(size_t)(p * kTaps + k)] = s;
+                sum += s;
+            }
+            for (int k = 0; k < kTaps; ++k) soft_[(size_t)(p * kTaps + k)] /= sum;
+        }
         history_.assign((size_t)(2 * kTaps), 0.0);
         pos_ = 0;
     }
@@ -80,9 +102,19 @@ public:
             out[p] = dot(&phases_[(size_t)(p * kTaps)], h, kTaps);
     }
 
+    // The same instants through the soft filter. Call after process().
+    void processSoft(double* out) const {
+        const double* h = &history_[(size_t)pos_];
+        for (int p = 0; p < L_; ++p) out[p] = dot(&soft_[(size_t)(p * kTaps)], h, kTaps);
+    }
+
 private:
+    static constexpr double kSoftAttenuationDb = 120.0;
+    static constexpr double kSoftHalf = 84.0;                    // input samples
+    static constexpr double kSoftCutoff = 0.5 * (0.4535 + 0.5);  // of fs
+
     int L_ = 8, pos_ = 0;
-    std::vector<double> phases_, history_;
+    std::vector<double> phases_, soft_, history_;
 };
 
 } // namespace yggdrasil

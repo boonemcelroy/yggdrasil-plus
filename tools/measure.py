@@ -7,7 +7,9 @@ prints the results side by side:
   LIM        "Yggdrasil Less Is More", 26 August 2021, 48 kHz
   Singular   "Yggdrasil Singular", November 2025, 44.1 kHz
 
-    python3 tools/measure.py build/yggdrasil_render [lim|singular] [--markdown]
+    python3 tools/measure.py build/yggdrasil_render [lim|singular] [hd] [soft] [body] [master]
+
+The last four are the added switches. The reports only apply with all of them off.
 """
 
 import concurrent.futures
@@ -121,7 +123,8 @@ def analyse(x, rate, f0):
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     exe = args[0] if args else "build/yggdrasil_render"
-    models = args[1:] or ["lim", "singular"]
+    models = [a for a in args[1:] if a in REPORT] or ["lim", "singular"]
+    options = [a for a in args[1:] if a not in REPORT]
     for model in models:
         rep = REPORT[model]
         fs = rep["rate"]
@@ -142,7 +145,7 @@ def main():
         for lv in (0, -1, -20, -60, -100, -120):
             jobs[f"s{lv}"] = [dither(sine(lv))] * 2
         with concurrent.futures.ThreadPoolExecutor(4) as pool:
-            fut = {k: pool.submit(render, exe, v, fs, model) for k, v in jobs.items()}
+            fut = {k: pool.submit(render, exe, v, fs, model, *options) for k, v in jobs.items()}
             out = {k: f.result()[0][:, cut] for k, f in fut.items()}
 
         full = [analyse(out["s0"][c], fs, 1000.0) for c in (0, 1)]
@@ -159,7 +162,7 @@ def main():
                      [analyse(out["x1"][0], fs, 10000.0)["line"](10000), analyse(out["x2"][1], fs, 10000.0)["line"](10000)], "{:.1f}"))
 
         name = {"lim": "LIM", "singular": "Singular"}[model]
-        print(f"\n### {name}, {fs / 1000:g} kHz\n")
+        print(f"\n### {name}{"".join(" + " + o for o in options)}, {fs / 1000:g} kHz\n")
         print("| Test | Schiit ch 1 | Emulation L | Schiit ch 2 | Emulation R |\n|---|---|---|---|---|")
         for label, want, got, fmt in rows:
             show = lambda v: "below -140" if label.startswith("H") and v < -140 else fmt.format(v)

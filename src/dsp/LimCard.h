@@ -23,6 +23,7 @@
 #include "DAC8812.h"
 #include "Decimate.h"
 #include "Filters.h"
+#include "Precision.h"
 
 namespace yggdrasil {
 
@@ -50,12 +51,13 @@ struct LimCalibration {
     double a2;                  // second-order term of the reference/output stage
     double referenceNoiseDb;    // 20 kHz bandwidth, relative to the signal
     double cardNoiseDb;         // 20 kHz bandwidth, re 0 dBFS
+    double masterA2;            // Master: second harmonic, which in the unit comes from switching glitches
 };
 
 inline const LimCalibration& limCalibration(int ch) {
     static const LimCalibration cal[2] = {
-        {16493u, 0.0, 0.0, -104.8, -114.2},
-        {10007u, -0.011, 0.0, -102.3, -114.2},
+        {16493u, 0.0, 0.0, -104.8, -114.2, 1.34e-6},
+        {10007u, -0.011, 0.0, -102.3, -114.2, 2.24e-6},
     };
     return cal[ch];
 }
@@ -66,7 +68,8 @@ public:
     static constexpr double kDigitalLevel = 0.3; // 0 dBFS as a fraction of DAC full scale (inferred)
     static constexpr double kOffsetLsb = 6.0;    // static word offset (inferred)
 
-    void prepare(double convRate, int factor, int ch) {
+    void prepare(double convRate, int factor, int ch, Precision precision) {
+        precision_ = precision;
         const LimCalibration& cal = limCalibration(ch);
         const LimValues v;
         DAC8812Spread spread;
@@ -82,14 +85,21 @@ public:
         a2_ = cal.a2;
         gain_ = std::pow(10.0, cal.gainDb / 20.0);
         const double perSample = std::sqrt(convRate / 40000.0) / std::sqrt(2.0);
-        refNoise_ = std::pow(10.0, cal.referenceNoiseDb / 20.0) * std::sqrt(convRate / 40000.0);
-        cardNoise_ = std::pow(10.0, cal.cardNoiseDb / 20.0) * perSample;
+        const double quieter = precision == Precision::Hd ? kHdQuieterDb : 0.0;
+        refNoise_ = std::pow(10.0, (cal.referenceNoiseDb - quieter) / 20.0) * std::sqrt(convRate / 40000.0);
+        cardNoise_ = std::pow(10.0, (cal.cardNoiseDb - quieter) / 20.0) * perSample;
+        if (precision == Precision::Master) {
+            a2_ = cal.masterA2;
+            curve_.build(dac_, kOffsetLsb);
+            reset();
+            return;
+        }
         // The unit's DC offset (8 mV and 4 mV in the report) is of no use in
         // a plugin: measure the converter's at rest and remove it.
         dc_ = 0.0;
         double sum = 0.0;
         constexpr int n = 8192;
-        for (int i = 0; i < n; ++i) sum += dac_.convert(requantizer_.process(kOffsetLsb)) / kScale;
+        for (int i = 0; i < n; ++i) sum += convert(kOffsetLsb) / kScale;
         dc_ = sum / n;
         reset();
     }
@@ -104,9 +114,15 @@ public:
 
     // One conversion: x = 1 is 0 dBFS, same scale out.
     double process(double x) {
-        double y = dac_.convert(requantizer_.process(x * kScale + kOffsetLsb)) / kScale - dc_;
-        y *= gain_ * (1.0 + refNoise_ * rng_.fastGaussian());
-        y += a2_ * y * y + cardNoise_ * rng_.fastGaussian();
+        double y;
+        if (precision_ == Precision::Master) {
+            const double limited = std::fmin(std::fmax(x, -kMasterLimit), kMasterLimit);
+            y = gain_ * (x + curve_.at(x * kScale + kOffsetLsb) / kScale + a2_ * limited * limited);
+        } else {
+            y = convert(x * kScale + kOffsetLsb) / kScale - dc_;
+            y *= gain_ * (1.0 + refNoise_ * rng_.fastGaussian());
+            y += a2_ * y * y + cardNoise_ * rng_.fastGaussian();
+        }
         for (int i = 0; i < kRatio; ++i) fir_.push(mfb_.process(iv_.process(y))); // the DAC holds its output
         return fir_.compute();
     }
@@ -114,9 +130,20 @@ public:
     double worstInl() const { return dac_.worstInl(); }
 
 private:
+    // Word in, with any fraction; converter output in LSBs.
+    double convert(double word) {
+        if (precision_ == Precision::Unit) return dac_.convert(requantizer_.process(word));
+        const int32_t code = requantizer_.round(word);
+        const double below = word - (double)code;
+        return dac_.convert(code) + (std::fabs(below) < 2.0 ? below : 0.0); // more than that is a clipped word
+    }
+
     static constexpr double kScale = 32768.0 * kDigitalLevel;
+    static constexpr double kMasterLimit = 2.0; // the second harmonic stops growing at +6 dBFS
+    Precision precision_ = Precision::Unit;
     LimConverter dac_;
     LimRequantizer requantizer_;
+    LimCurve curve_;
     OnePoleLowpass iv_;
     SecondOrderLowpass mfb_;
     DecimatingFir fir_;

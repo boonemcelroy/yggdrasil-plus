@@ -60,6 +60,48 @@ int main() {
                 check(worst < 0.02, "output is not the input");
             }
 
+    // The added switches, alone and together: same delay, same level, and
+    // silence stays silent in Master.
+    for (double rate : {44100.0, 48000.0, 96000.0, 192000.0, 384000.0})
+        for (Model model : {Model::Lim, Model::Singular})
+            for (int mask = 0; mask < 16; ++mask) {
+                dac->setModel(model);
+                dac->setNos(false);
+                dac->setHd((mask & 1) != 0);
+                dac->setSoftFilter((mask & 2) != 0);
+                dac->setBody((mask & 4) != 0);
+                dac->setMaster((mask & 8) != 0);
+                dac->prepare(rate);
+                const bool master = (mask & 8) != 0;
+                const double level = master ? 4.0 : 0.5; // Master has no ceiling
+                const int total = (int)(rate * 0.04) + 1000, lat = dac->latencySamples();
+                std::vector<double> l((size_t)total), r((size_t)total, 0.0);
+                for (int i = 0; i < total; ++i) l[(size_t)i] = level * std::sin(2.0 * pi * 1000.0 * i / rate);
+                double* ch[2] = {l.data(), r.data()};
+                dac->process(ch, 2, total);
+                double worst = 0.0;
+                for (int i = lat + 400; i < total; ++i)
+                    worst = std::fmax(worst, std::fabs(l[(size_t)i] / level - std::sin(2.0 * pi * 1000.0 * (i - lat) / rate)));
+                // Body adds up to 7% at the +12 dBFS used for Master.
+                const bool ok = worst < ((mask & 4) == 0 ? 0.02 : master ? 0.1 : 0.03);
+                if (!ok) std::printf("%6.0f Hz model %d switches %d: error %.5f\n", rate, (int)model, mask, worst);
+                check(ok, "output is not the input");
+                if (master) {
+                    std::vector<double> q((size_t)total, 0.0), q2 = q;
+                    double* quiet[2] = {q.data(), q2.data()};
+                    dac->reset();
+                    dac->process(quiet, 2, total);
+                    double loudest = 0.0;
+                    for (int i = 0; i < total; ++i) loudest = std::fmax(loudest, std::fmax(std::fabs(q[(size_t)i]), std::fabs(q2[(size_t)i])));
+                    check(loudest == 0.0, "Master adds something to silence");
+                }
+            }
+    std::puts("added switches: 160 combinations of rate, model and switches");
+    dac->setHd(false);
+    dac->setSoftFilter(false);
+    dac->setBody(false);
+    dac->setMaster(false);
+
     // Moving every switch in the middle of a tone must not click.
     dac->setModel(Model::Lim);
     dac->setNos(false);
@@ -71,7 +113,17 @@ int main() {
         if (at == 9600) dac->setModel(Model::Singular);
         if (at == 14400) dac->setNos(true);
         if (at == 19200) dac->setPhaseInvert(true);
+        if (at == 24000) dac->setNos(false);
         if (at == 28800) dac->setModel(Model::Lim);
+        if (at == 31200) dac->setHd(true);
+        if (at == 33600) dac->setSoftFilter(true);
+        if (at == 36000) dac->setBody(true);
+        if (at == 38400) dac->setMaster(true);
+        if (at == 40800) dac->setModel(Model::Singular);
+        if (at == 42240) dac->setMaster(false);
+        if (at == 43680) dac->setHd(false);
+        if (at == 45120) dac->setBody(false);
+        if (at == 46560) dac->setSoftFilter(false);
         float* ch[2] = {l.data() + at, r.data() + at};
         dac->process(ch, 2, 480);
     }

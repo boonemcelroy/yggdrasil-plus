@@ -1,6 +1,7 @@
 // Yggdrasil+ emulation
 // PluginProcessor.h - host-facing wrapper. The parameters are the unit's own
-// choices (which converter is fitted, NOS, phase invert) and a bypass.
+// choices (which converter is fitted, NOS, phase invert), a bypass, and four
+// additions of this project (HD, Soft Filter, Body, Master), all off at first.
 //
 // The buffer that comes in is the buffer that goes out: same sample rate, same
 // number of samples, same precision (32-bit or 64-bit float, whichever the
@@ -66,6 +67,10 @@ private:
     std::atomic<float>* nos_ = nullptr;
     std::atomic<float>* phase_ = nullptr;
     std::atomic<float>* bypass_ = nullptr;
+    std::atomic<float>* hd_ = nullptr;
+    std::atomic<float>* soft_ = nullptr;
+    std::atomic<float>* body_ = nullptr;
+    std::atomic<float>* master_ = nullptr;
     std::atomic<double> rate_ {0.0};
     std::atomic<int> bits_ {32};
 

@@ -2,6 +2,7 @@
 // render.cpp - offline renderer: runs a WAV file through the emulated unit.
 //
 //   yggdrasil_render input.wav output.wav [lim|singular] [nos] [invert]
+//                    [hd] [soft] [body] [master]
 //
 // The output file has the same sample rate, bit depth, sample type, channel
 // count and length as the input file: its format header is copied as it is.
@@ -150,6 +151,10 @@ int main(int argc, char** argv) {
         if (opt == "singular") singular = true;
         else if (opt == "nos") nos = true;
         else if (opt == "invert") invert = true;
+        else if (opt == "hd") dac.setHd(true);
+        else if (opt == "soft") dac.setSoftFilter(true);
+        else if (opt == "body") dac.setBody(true);
+        else if (opt == "master") dac.setMaster(true);
         else if (opt != "lim") { std::fprintf(stderr, "unknown option %s\n", argv[a]); return 1; }
     }
     dac.setModel(singular ? yggdrasil::Model::Singular : yggdrasil::Model::Lim);

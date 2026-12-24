@@ -34,7 +34,11 @@ YggdrasilEditor::YggdrasilEditor(YggdrasilProcessor& p)
       modelAttachment_(*p.parameters.getParameter("model"), [this](float v) { model_ = (int)std::lround(v); }),
       nosAttachment_(*p.parameters.getParameter("nos"), [this](float v) { nosOn_ = v > 0.5f; }),
       invertAttachment_(*p.parameters.getParameter("phase"), [this](float v) { invertOn_ = v > 0.5f; }),
-      bypassAttachment_(*p.parameters.getParameter("bypass"), [this](float v) { bypassOn_ = v > 0.5f; }) {
+      bypassAttachment_(*p.parameters.getParameter("bypass"), [this](float v) { bypassOn_ = v > 0.5f; }),
+      hdAttachment_(*p.parameters.getParameter("hd"), [this](float v) { hdOn_ = v > 0.5f; }),
+      softAttachment_(*p.parameters.getParameter("soft"), [this](float v) { softOn_ = v > 0.5f; }),
+      bodyAttachment_(*p.parameters.getParameter("body"), [this](float v) { bodyOn_ = v > 0.5f; }),
+      masterAttachment_(*p.parameters.getParameter("master"), [this](float v) { masterOn_ = v > 0.5f; }) {
     const auto layout = juce::JSON::parse(juce::String::fromUTF8(Assets::layout_json, Assets::layout_jsonSize));
     strip_ = rectangleFrom(layout["strip"]);
     if (const auto* lamps = layout["lamps"].getDynamicObject())
@@ -71,8 +75,18 @@ YggdrasilEditor::YggdrasilEditor(YggdrasilProcessor& p)
                   [this] { nosAttachment_.setValueAsCompleteGesture(nosOn_ ? 0.0f : 1.0f); }), lamp("nos"));
     place(addSpot("Phase invert", "Invert absolute phase", false,
                   [this] { invertAttachment_.setValueAsCompleteGesture(invertOn_ ? 0.0f : 1.0f); }), lamp("invert"));
+    place(addSpot("HD", "HD: nothing lost to the converter's rounding, 12 dB less noise. Master replaces it", false,
+                  [this] { hdAttachment_.setValueAsCompleteGesture(hdOn_ ? 0.0f : 1.0f); }), lamp("in2"));
+    place(addSpot("Soft filter", "Soft filter: gentler digital filter, like the PMD-200's. No effect in NOS", false,
+                  [this] { softAttachment_.setValueAsCompleteGesture(softOn_ ? 0.0f : 1.0f); }), lamp("in3"));
+    place(addSpot("Body", "Body: added warmth, mostly second harmonic, and slightly fuller lows", false,
+                  [this] { bodyAttachment_.setValueAsCompleteGesture(bodyOn_ ? 0.0f : 1.0f); }), lamp("in4"));
+    place(addSpot("Master", "Master: the unit's tone in 64-bit float, with no rounding, noise or clipping", false,
+                  [this] { masterAttachment_.setValueAsCompleteGesture(masterOn_ ? 0.0f : 1.0f); }), lamp("in5"));
 
-    for (auto* a : {&modelAttachment_, &nosAttachment_, &invertAttachment_, &bypassAttachment_}) a->sendInitialUpdate();
+    for (auto* a : {&modelAttachment_, &nosAttachment_, &invertAttachment_, &bypassAttachment_, &hdAttachment_, &softAttachment_,
+                    &bodyAttachment_, &masterAttachment_})
+        a->sendInitialUpdate();
     rate_ = processor_.currentRate();
     bits_ = processor_.currentBits();
 
@@ -98,6 +112,10 @@ juce::StringArray YggdrasilEditor::litLamps() const {
     juce::StringArray lit {model_ == 0 ? "lim" : "singular"};
     if (nosOn_) lit.add("nos");
     if (invertOn_) lit.add("invert");
+    if (hdOn_) lit.add("in2");
+    if (softOn_) lit.add("in3");
+    if (bodyOn_) lit.add("in4");
+    if (masterOn_) lit.add("in5");
     if (bypassOn_ || rate_ <= 0.0) return lit;
 
     lit.add("in1"); // the host stands in for the USB input
@@ -118,6 +136,11 @@ juce::String YggdrasilEditor::status() const {
         text << (model_ == 0 ? "LIM" : "Singular");
         if (nosOn_) text << ", NOS";
         if (invertOn_) text << ", phase inverted";
+        // Only what has an effect: Master replaces HD, and NOS has no filter
+        if (masterOn_) text << ", Master";
+        else if (hdOn_) text << ", HD";
+        if (softOn_ && !nosOn_) text << ", soft filter";
+        if (bodyOn_) text << ", Body";
     }
     for (const auto& s : spots_)
         if (s->isOver() || s->hasKeyboardFocus(false)) return text + "   |   " + s->helpText;

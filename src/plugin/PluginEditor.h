@@ -10,7 +10,15 @@
 //   centre   bypass; the input and rate lamps go out
 //   right    steps through NOS and phase invert, shown by the two lamps
 //
-// The same four lamps can be clicked directly. The rate lamps show the host's
+// The same four lamps can be clicked directly. Four of the input lamps, which
+// have no use in a plugin, are this project's additions:
+//
+//   square          HD
+//   ring            soft filter
+//   ring with line  Body
+//   three dots      Master
+//
+// The rate lamps show the host's
 // sample rate. The line under the unit says all of it in words.
 
 #pragma once
@@ -76,7 +84,9 @@ private:
 
     int model_ = 0;
     bool nosOn_ = false, invertOn_ = false, bypassOn_ = false;
+    bool hdOn_ = false, softOn_ = false, bodyOn_ = false, masterOn_ = false;
     juce::ParameterAttachment modelAttachment_, nosAttachment_, invertAttachment_, bypassAttachment_;
+    juce::ParameterAttachment hdAttachment_, softAttachment_, bodyAttachment_, masterAttachment_;
     double rate_ = 0.0;
     int bits_ = 32;
     juce::String shown_;                                 // everything visible, to repaint only on change
